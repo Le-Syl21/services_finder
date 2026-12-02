@@ -17,7 +17,8 @@ Project page with screenshots: https://le-syl21.github.io/services_finder/
   the startup type, open the executable's folder or copy the name. When an action needs
   administrator rights, Windows asks (UAC) for that action only; the window itself keeps
   running as you.
-- **Keyboard first.** `Ctrl+F` search, `↓` into the list, `Esc` clear, `F5` refresh.
+- **Keyboard first.** `Ctrl+F` search, `↓` into the list, `Esc` clear, `F5` refresh,
+  `F1` about.
   Several words must all match; `-word` excludes.
 
 Windows 10 or later, 64-bit. English and French, following the Windows display language.
@@ -26,6 +27,13 @@ Windows 10 or later, 64-bit. English and French, following the Windows display l
 
 The signed `services_finder.exe` is on the
 [releases page](https://github.com/Le-Syl21/services_finder/releases).
+
+## Ideas and bug reports
+
+An idea, or something that does not work as it should? Tell us on
+[Discord](https://discord.gg/XrU23x4Uet) (channel `#services-finder`) or open an
+[issue](https://github.com/Le-Syl21/services_finder/issues). The About box (`F1`) has the
+same links.
 
 ## Command line
 
@@ -56,6 +64,11 @@ l'UAC n'est demandé que pour l'action qui en a besoin. Un seul exe signé d'env
 245 Ko, sans installation.
 
 Page du projet avec captures : https://le-syl21.github.io/services_finder/?lang=fr
+
+Une idée, ou quelque chose qui ne marche pas comme prévu ? Dites-le sur
+[Discord](https://discord.gg/XrU23x4Uet) ou ouvrez une
+[issue](https://github.com/Le-Syl21/services_finder/issues). La fenêtre « À propos » (`F1`)
+reprend ces liens.
 
 ## License
 

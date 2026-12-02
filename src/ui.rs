@@ -24,7 +24,7 @@ use windows_sys::Win32::UI::Controls::*;
 use windows_sys::Win32::UI::HiDpi::{
     GetDpiForWindow, GetSystemMetricsForDpi, SystemParametersInfoForDpi,
 };
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SetFocus, VK_DOWN, VK_F5};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SetFocus, VK_DOWN, VK_F1, VK_F5};
 use windows_sys::Win32::UI::Shell::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
@@ -49,6 +49,12 @@ const IDM_COPY_NAME: usize = 221;
 const IDM_COPY_DISPLAY: usize = 222;
 const IDM_REFRESH: usize = 230;
 const IDM_FIND: usize = 231;
+/// Also a system-menu command, so a multiple of 16 below 0xF000.
+const IDM_ABOUT: usize = 0x240;
+
+const PAGE_URL: &str = "https://le-syl21.github.io/services_finder/";
+const REPO_URL: &str = "https://github.com/Le-Syl21/services_finder";
+const DISCORD_URL: &str = "https://discord.gg/XrU23x4Uet";
 
 const WM_APP_LOADED: u32 = WM_APP + 1;
 const WM_APP_DONE: u32 = WM_APP + 2;
@@ -294,6 +300,11 @@ pub fn run() -> i32 {
             h,
             SWP_NOZORDER,
         );
+        // "About" in the title-bar menu, where Windows programs keep it.
+        let sys = GetSystemMenu(hwnd, 0);
+        let about = wide(i18n::current().about);
+        AppendMenuW(sys, MF_SEPARATOR, 0, null());
+        AppendMenuW(sys, MF_STRING, IDM_ABOUT, about.as_ptr());
         ShowWindow(hwnd, SW_SHOWNORMAL);
 
         let accels = [
@@ -306,6 +317,11 @@ pub fn run() -> i32 {
                 fVirt: FVIRTKEY,
                 key: VK_F5,
                 cmd: IDM_REFRESH as u16,
+            },
+            ACCEL {
+                fVirt: FVIRTKEY,
+                key: VK_F1,
+                cmd: IDM_ABOUT as u16,
             },
         ];
         let haccel = CreateAcceleratorTableW(accels.as_ptr(), accels.len() as i32);
@@ -384,6 +400,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             } else {
                 command(id);
             }
+            0
+        }
+        WM_SYSCOMMAND if wp & 0xfff0 == IDM_ABOUT => {
+            about(hwnd);
             0
         }
         WM_NOTIFY => notify(lp),
@@ -1079,6 +1099,8 @@ fn context_menu(lp: LPARAM) {
         add(m, IDM_COPY_DISPLAY, s.copy_display, true, false);
         sep(m);
         add(m, IDM_REFRESH, s.refresh, true, false);
+        sep(m);
+        add(m, IDM_ABOUT, s.about, true, false);
         let cmd = TrackPopupMenu(m, TPM_RIGHTBUTTON | TPM_RETURNCMD, x, y, 0, hwnd, null());
         DestroyMenu(m);
         cmd
@@ -1098,6 +1120,11 @@ fn command(id: usize) {
             }
         }
         IDM_REFRESH => start_load(),
+        IDM_ABOUT => {
+            if let Some(hwnd) = with(|a| a.hwnd) {
+                about(hwnd);
+            }
+        }
         IDM_START => act(Action::Start),
         IDM_STOP => act(Action::Stop),
         IDM_RESTART => act(Action::Restart),
@@ -1122,6 +1149,76 @@ fn command(id: usize) {
         }
         _ => {}
     }
+}
+
+/// The About box: version, links to the project and an invitation to send
+/// ideas and bug reports. A task dialog, so the links are clickable.
+fn about(hwnd: HWND) {
+    let s = i18n::current();
+    let link = |url: &str, text: &str| format!("<a href=\"{url}\">{text}</a>");
+    let title = wide(s.title);
+    let main = wide(&format!("{} {}", s.title, env!("CARGO_PKG_VERSION")));
+    let content = wide(&format!(
+        "{}\n\n{}\n{}\n{}\n{}",
+        s.about_tagline,
+        link(PAGE_URL, s.about_page),
+        link(REPO_URL, s.about_source),
+        link(&format!("{REPO_URL}/releases/latest"), s.about_download),
+        link(DISCORD_URL, s.about_discord),
+    ));
+    let footer = wide(
+        &s.about_feedback
+            .replace("{discord}", &link(DISCORD_URL, s.about_discord_link))
+            .replace(
+                "{issues}",
+                &link(&format!("{REPO_URL}/issues"), s.about_issues_link),
+            ),
+    );
+    let mut tdc = TASKDIALOGCONFIG {
+        cbSize: size_of::<TASKDIALOGCONFIG>() as u32,
+        hwndParent: hwnd,
+        // SAFETY: handle of our own module.
+        hInstance: unsafe { GetModuleHandleW(null()) },
+        dwFlags: TDF_ENABLE_HYPERLINKS
+            | TDF_ALLOW_DIALOG_CANCELLATION
+            | TDF_POSITION_RELATIVE_TO_WINDOW,
+        dwCommonButtons: TDCBF_CLOSE_BUTTON,
+        pszWindowTitle: title.as_ptr(),
+        pszMainInstruction: main.as_ptr(),
+        pszContent: content.as_ptr(),
+        pszFooter: footer.as_ptr(),
+        pfCallback: Some(about_callback),
+        ..Default::default()
+    };
+    // The application icon (resource 1), loaded by the dialog at its size.
+    tdc.Anonymous1.pszMainIcon = 1 as _;
+    tdc.Anonymous2.pszFooterIcon = TD_INFORMATION_ICON;
+    // SAFETY: the config and every string it points to outlive the modal call.
+    unsafe { TaskDialogIndirect(&tdc, null_mut(), null_mut(), null_mut()) };
+}
+
+unsafe extern "system" fn about_callback(
+    _hwnd: HWND,
+    msg: u32,
+    _wp: WPARAM,
+    lp: LPARAM,
+    _data: isize,
+) -> windows_sys::core::HRESULT {
+    if msg == TDN_HYPERLINK_CLICKED as u32 {
+        let open = wide("open");
+        // SAFETY: lParam is the NUL-terminated href of the clicked link.
+        unsafe {
+            ShellExecuteW(
+                null_mut(),
+                open.as_ptr(),
+                lp as *const u16,
+                null(),
+                null(),
+                SW_SHOWNORMAL,
+            )
+        };
+    }
+    S_OK
 }
 
 fn open_location(path: &str) {

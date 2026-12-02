@@ -34,6 +34,17 @@ pub struct Strings {
     pub action_failed: &'static str,
     pub protected_tip: &'static str,
     pub shield_tip: &'static str,
+    /// System-menu and context-menu entry that opens the About box.
+    pub about: &'static str,
+    pub about_tagline: &'static str,
+    pub about_page: &'static str,
+    pub about_source: &'static str,
+    pub about_download: &'static str,
+    pub about_discord: &'static str,
+    /// Footer; `{discord}` and `{issues}` become links.
+    pub about_feedback: &'static str,
+    pub about_discord_link: &'static str,
+    pub about_issues_link: &'static str,
 }
 
 const EN: Strings = Strings {
@@ -77,6 +88,15 @@ const EN: Strings = Strings {
     action_failed: "The action failed",
     protected_tip: "Protected service: Windows does not let anyone stop it.",
     shield_tip: "Starting or stopping this service needs administrator rights.",
+    about: "&About Services Finder\tF1",
+    about_tagline: "Find and control Windows services instantly.",
+    about_page: "Project page, with screenshots",
+    about_source: "Source code on GitHub",
+    about_download: "Latest version",
+    about_discord: "Discord channel",
+    about_feedback: "An idea, or something that does not work as it should? Tell us on {discord} or open {issues}: every report helps.",
+    about_discord_link: "Discord",
+    about_issues_link: "an issue on GitHub",
 };
 
 const FR: Strings = Strings {
@@ -120,6 +140,15 @@ const FR: Strings = Strings {
     action_failed: "L'action a échoué",
     protected_tip: "Service protégé : Windows ne laisse personne l'arrêter.",
     shield_tip: "Démarrer ou arrêter ce service demande les droits administrateur.",
+    about: "À &propos de Services Finder\tF1",
+    about_tagline: "Trouver et piloter les services Windows en un instant.",
+    about_page: "Page du projet, avec des captures",
+    about_source: "Code source sur GitHub",
+    about_download: "Dernière version",
+    about_discord: "Salon Discord",
+    about_feedback: "Une idée, ou quelque chose qui ne marche pas comme prévu ? Dites-le sur {discord} ou ouvrez {issues} : chaque retour aide.",
+    about_discord_link: "Discord",
+    about_issues_link: "une issue sur GitHub",
 };
 
 /// Strings for the current Windows display language (English fallback).

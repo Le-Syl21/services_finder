@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 (2026-12-02)
+
+- **About box** (`F1`, the title-bar menu or the list's context menu): version, the project
+  page, the source code, the latest version and the Discord channel, all clickable. Ideas and
+  bug reports are welcome on Discord (https://discord.gg/XrU23x4Uet) or as GitHub issues.
+- Dependencies updated.
+
 ## 0.1.0 (2026-11-25)
 
 First version.

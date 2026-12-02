@@ -87,6 +87,9 @@ jobs:
           Shot 'admin-search'
           Keys '{DOWN}'; Keys '+{F10}'
           Shot 'admin-menu'
+          Keys '{ESC}'
+          Keys '{F1}'; Start-Sleep 1
+          Shot 'admin-about'
           Keys '{ESC}'; Stop-Process $p
 
           $cred = New-Object PSCredential('sftest', (ConvertTo-SecureString $env:SFTEST_PW -AsPlainText -Force))
