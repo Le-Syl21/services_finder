@@ -1347,7 +1347,26 @@ fn offer_update(hwnd: HWND) {
 
 /// The new version is in place: it takes over. Or it is not, and this one stays.
 fn updated(result: Result<(), String>) {
-    let result = result.and_then(|()| update::restart().map_err(|e| e.to_string()));
+    // ShellExecute rather than std's Command, which weighs 80 KB more.
+    let result = result.and_then(|()| {
+        // SAFETY: the path outlives the call.
+        let started = unsafe {
+            ShellExecuteW(
+                null_mut(),
+                null(),
+                exe_path().as_ptr(),
+                null(),
+                null(),
+                SW_SHOWNORMAL,
+            )
+        };
+        // Up to 32 is an error code.
+        if started as usize > 32 {
+            Ok(())
+        } else {
+            Err(util::error_text(started as usize as u32))
+        }
+    });
     let Some((hwnd, button, s)) = with(|a| {
         a.busy = a.busy.saturating_sub(1);
         (a.hwnd, a.update, a.s)

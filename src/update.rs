@@ -111,13 +111,6 @@ pub fn remove_old() {
     }
 }
 
-/// Starts the program again, now the new version.
-pub fn restart() -> std::io::Result<()> {
-    std::process::Command::new(std::env::current_exe()?)
-        .spawn()
-        .map(drop)
-}
-
 fn sha256(data: &[u8]) -> String {
     let mut hash = [0u8; 32];
     // SAFETY: both lengths are those of the buffers; the algorithm handle is one of
