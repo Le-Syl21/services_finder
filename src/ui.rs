@@ -24,18 +24,22 @@ use windows_sys::Win32::UI::Controls::*;
 use windows_sys::Win32::UI::HiDpi::{
     GetDpiForWindow, GetSystemMetricsForDpi, SystemParametersInfoForDpi,
 };
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SetFocus, VK_DOWN, VK_F1, VK_F5};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+    EnableWindow, SetFocus, VK_DOWN, VK_F1, VK_F5,
+};
 use windows_sys::Win32::UI::Shell::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use crate::i18n::{self, Strings};
 use crate::scm::{self, Action, Service, StartType};
+use crate::update::{self, Release};
 use crate::util::{self, wide};
 
 const ID_SEARCH: usize = 100;
 const ID_LIST: usize = 101;
 const ID_STATUS: usize = 102;
 const ID_ADMIN: usize = 103;
+const ID_UPDATE: usize = 104;
 
 const IDM_START: usize = 200;
 const IDM_STOP: usize = 201;
@@ -58,6 +62,8 @@ const DISCORD_URL: &str = "https://discord.gg/XrU23x4Uet";
 
 const WM_APP_LOADED: u32 = WM_APP + 1;
 const WM_APP_DONE: u32 = WM_APP + 2;
+const WM_APP_NEWER: u32 = WM_APP + 3;
+const WM_APP_UPDATED: u32 = WM_APP + 4;
 const TIMER_STATES: usize = 1;
 
 /// Column widths at 96 DPI.
@@ -72,6 +78,9 @@ struct App {
     list: HWND,
     status: HWND,
     admin: HWND,
+    /// "Version 0.3.0 is out", shown once there is one.
+    update: HWND,
+    release: Option<Release>,
     font: HFONT,
     font_px: i32,
     images: HIMAGELIST,
@@ -395,6 +404,8 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 search_changed();
             } else if id == ID_ADMIN && code == BN_CLICKED {
                 relaunch_elevated(hwnd);
+            } else if id == ID_UPDATE && code == BN_CLICKED {
+                offer_update(hwnd);
             } else if id == IDCANCEL as usize {
                 clear_search();
             } else {
@@ -429,6 +440,16 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         }
         WM_APP_DONE => {
             action_done(wp as u32);
+            0
+        }
+        WM_APP_NEWER => {
+            // SAFETY: lParam is the Box leaked by the lookup thread for us.
+            show_update(*unsafe { Box::from_raw(lp as *mut Release) });
+            0
+        }
+        WM_APP_UPDATED => {
+            // SAFETY: lParam is the Box leaked by the update thread for us.
+            updated(*unsafe { Box::from_raw(lp as *mut Result<(), String>) });
             0
         }
         WM_DESTROY => {
@@ -502,6 +523,17 @@ fn create(hwnd: HWND) {
         unsafe { ShowWindow(admin, SW_HIDE) };
     }
 
+    let update = child(
+        hwnd,
+        WC_BUTTONW,
+        "",
+        WS_TABSTOP | BS_PUSHBUTTON as u32,
+        0,
+        ID_UPDATE,
+    );
+    // SAFETY: hiding our own child, until there is something to offer.
+    unsafe { ShowWindow(update, SW_HIDE) };
+
     let list = child(
         hwnd,
         WC_LISTVIEWW,
@@ -543,7 +575,7 @@ fn create(hwnd: HWND) {
     let (images, shield_bmp) = make_images(dpi);
     send(list, LVM_SETIMAGELIST, LVSIL_SMALL as usize, images);
     let (font, font_px) = make_font(dpi);
-    for h in [search, admin, list, status] {
+    for h in [search, admin, update, list, status] {
         send(h, WM_SETFONT, font as usize, 1);
     }
 
@@ -554,6 +586,8 @@ fn create(hwnd: HWND) {
             list,
             status,
             admin,
+            update,
+            release: None,
             font,
             font_px,
             images,
@@ -574,6 +608,7 @@ fn create(hwnd: HWND) {
     set_sort_arrow();
     update_status();
     start_load();
+    look_for_update(hwnd as isize);
     // SAFETY: timer on our own window.
     unsafe { SetTimer(hwnd, TIMER_STATES, 2000, None) };
 }
@@ -664,7 +699,7 @@ fn dpi_changed(dpi: u32) {
         let r = (
             a.dpi,
             a.list,
-            [a.search, a.admin, a.list, a.status],
+            [a.search, a.admin, a.update, a.list, a.status],
             a.font,
             a.images,
             a.shield_bmp,
@@ -711,6 +746,7 @@ fn layout() {
     }) else {
         return;
     };
+    let update = with(|a| a.release.is_some().then_some(a.update)).flatten();
     // SAFETY: geometry calls on our own windows with valid RECT out-params.
     unsafe {
         let mut rc: RECT = std::mem::zeroed();
@@ -723,8 +759,13 @@ fn layout() {
         let m = scale(8, dpi);
         let eh = px + scale(12, dpi);
         let aw = if elevated { 0 } else { scale(250, dpi) };
-        let sw = w - 2 * m - if aw > 0 { aw + m } else { 0 };
+        let uw = if update.is_some() { scale(210, dpi) } else { 0 };
+        let taken: i32 = [aw, uw].iter().filter(|b| **b > 0).map(|b| b + m).sum();
+        let sw = w - 2 * m - taken;
         MoveWindow(search, m, m, sw.max(50), eh, 1);
+        if let Some(update) = update {
+            MoveWindow(update, w - taken, m, uw, eh, 1);
+        }
         if aw > 0 {
             MoveWindow(admin, w - m - aw, m, aw, eh, 1);
         }
@@ -1219,6 +1260,112 @@ unsafe extern "system" fn about_callback(
         };
     }
     S_OK
+}
+
+fn look_for_update(hwnd: isize) {
+    std::thread::spawn(move || {
+        update::remove_old();
+        if let Some(release) = update::look_up() {
+            let r = Box::into_raw(Box::new(release)) as isize;
+            // SAFETY: the window procedure takes ownership back with Box::from_raw.
+            unsafe { PostMessageW(hwnd as HWND, WM_APP_NEWER, 0, r) };
+        }
+    });
+}
+
+fn show_update(release: Release) {
+    let Some((button, text)) = with(|a| {
+        let text = wide(&a.s.update_out.replace("{version}", &release.version));
+        a.release = Some(release);
+        (a.update, text)
+    }) else {
+        return;
+    };
+    // SAFETY: our own button; the text outlives the call.
+    unsafe {
+        SetWindowTextW(button, text.as_ptr());
+        ShowWindow(button, SW_SHOW);
+    }
+    layout();
+}
+
+/// Says what the update does and, if the user agrees, does it.
+fn offer_update(hwnd: HWND) {
+    let Some(release) = with(|a| a.release.clone()).flatten() else {
+        return;
+    };
+    let s = i18n::current();
+    let title = wide(s.title);
+    let main = wide(&s.update_out.replace("{version}", &release.version));
+    let content = wide(&s.update_text.replace("{page}", &release.page));
+    let install = wide(s.update_install);
+    let buttons = [TASKDIALOG_BUTTON {
+        nButtonID: ID_UPDATE as i32,
+        pszButtonText: install.as_ptr(),
+    }];
+    let mut tdc = TASKDIALOGCONFIG {
+        cbSize: size_of::<TASKDIALOGCONFIG>() as u32,
+        hwndParent: hwnd,
+        // SAFETY: handle of our own module.
+        hInstance: unsafe { GetModuleHandleW(null()) },
+        dwFlags: TDF_ENABLE_HYPERLINKS
+            | TDF_ALLOW_DIALOG_CANCELLATION
+            | TDF_POSITION_RELATIVE_TO_WINDOW,
+        dwCommonButtons: TDCBF_CLOSE_BUTTON,
+        pszWindowTitle: title.as_ptr(),
+        pszMainInstruction: main.as_ptr(),
+        pszContent: content.as_ptr(),
+        cButtons: buttons.len() as u32,
+        pButtons: buttons.as_ptr(),
+        nDefaultButton: ID_UPDATE as i32,
+        pfCallback: Some(about_callback),
+        ..Default::default()
+    };
+    // The application icon (resource 1), loaded by the dialog at its size.
+    tdc.Anonymous1.pszMainIcon = 1 as _;
+    let mut pressed = 0;
+    // SAFETY: the config and every string it points to outlive the modal call.
+    unsafe { TaskDialogIndirect(&tdc, &mut pressed, null_mut(), null_mut()) };
+    if pressed != ID_UPDATE as i32 {
+        return;
+    }
+    if let Some(button) = with(|a| {
+        a.busy += 1;
+        a.update
+    }) {
+        // SAFETY: disabling our own button while it works.
+        unsafe { EnableWindow(button, 0) };
+    }
+    update_status();
+    let hwnd = hwnd as isize;
+    std::thread::spawn(move || {
+        let r = Box::into_raw(Box::new(update::install(&release))) as isize;
+        // SAFETY: the window procedure takes ownership back with Box::from_raw.
+        unsafe { PostMessageW(hwnd as HWND, WM_APP_UPDATED, 0, r) };
+    });
+}
+
+/// The new version is in place: it takes over. Or it is not, and this one stays.
+fn updated(result: Result<(), String>) {
+    let result = result.and_then(|()| update::restart().map_err(|e| e.to_string()));
+    let Some((hwnd, button, s)) = with(|a| {
+        a.busy = a.busy.saturating_sub(1);
+        (a.hwnd, a.update, a.s)
+    }) else {
+        return;
+    };
+    update_status();
+    match result {
+        // SAFETY: closing our own window; the new version takes over.
+        Ok(()) => unsafe {
+            DestroyWindow(hwnd);
+        },
+        Err(e) => {
+            // SAFETY: our own button.
+            unsafe { EnableWindow(button, 1) };
+            message(hwnd, s.title, &s.update_failed.replace("{error}", &e));
+        }
+    }
 }
 
 fn open_location(path: &str) {

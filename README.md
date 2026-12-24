@@ -20,6 +20,8 @@ Project page with screenshots: https://le-syl21.github.io/services_finder/
 - **Keyboard first.** `Ctrl+F` search, `↓` into the list, `Esc` clear, `F5` refresh,
   `F1` about.
   Several words must all match; `-word` excludes.
+- **Keeps itself up to date.** When a newer version is out, a button offers it: one click
+  downloads it from GitHub, checks it and restarts.
 
 Windows 10 or later, 64-bit. English and French, following the Windows display language.
 
@@ -61,7 +63,8 @@ chemin). Un bouclier signale les services qu'on ne peut pas démarrer ou arrête
 droits administrateur, un cadenas ceux que Windows protège. Clic droit pour démarrer,
 arrêter, redémarrer, changer le type de démarrage ou ouvrir l'emplacement du fichier :
 l'UAC n'est demandé que pour l'action qui en a besoin. Un seul exe signé d'environ
-245 Ko, sans installation.
+245 Ko, sans installation. Quand une version plus récente sort, un bouton la propose : un
+clic la télécharge depuis GitHub, la vérifie et redémarre.
 
 Page du projet avec captures : https://le-syl21.github.io/services_finder/?lang=fr
 

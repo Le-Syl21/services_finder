@@ -10,6 +10,8 @@ mod scm;
 #[cfg(windows)]
 mod ui;
 #[cfg(windows)]
+mod update;
+#[cfg(windows)]
 mod util;
 
 #[cfg(windows)]

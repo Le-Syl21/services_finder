@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Offers the newer version.** When a release is out, a button says so at the top of the
+  window. It downloads the program from GitHub, checks it against the SHA-256 GitHub gives,
+  takes the place of the file and restarts. Nothing is installed without a click.
+
 ## 0.2.0 (2026-12-02)
 
 - **About box** (`F1`, the title-bar menu or the list's context menu): version, the project

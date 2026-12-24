@@ -45,6 +45,12 @@ pub struct Strings {
     pub about_feedback: &'static str,
     pub about_discord_link: &'static str,
     pub about_issues_link: &'static str,
+    /// "Version {version} is out": the button of the newer version.
+    pub update_out: &'static str,
+    /// `{page}` is the address of the release.
+    pub update_text: &'static str,
+    pub update_install: &'static str,
+    pub update_failed: &'static str,
 }
 
 const EN: Strings = Strings {
@@ -97,6 +103,10 @@ const EN: Strings = Strings {
     about_feedback: "An idea, or something that does not work as it should? Tell us on {discord} or open {issues}: every report helps.",
     about_discord_link: "Discord",
     about_issues_link: "an issue on GitHub",
+    update_out: "Version {version} is out",
+    update_text: "It is downloaded from GitHub, checked, and takes the place of this file. <a href=\"{page}\">What's new</a>",
+    update_install: "Update and restart",
+    update_failed: "The update did not go through, nothing was changed: {error}",
 };
 
 const FR: Strings = Strings {
@@ -149,6 +159,10 @@ const FR: Strings = Strings {
     about_feedback: "Une idée, ou quelque chose qui ne marche pas comme prévu ? Dites-le sur {discord} ou ouvrez {issues} : chaque retour aide.",
     about_discord_link: "Discord",
     about_issues_link: "une issue sur GitHub",
+    update_out: "La version {version} est sortie",
+    update_text: "Elle est téléchargée depuis GitHub, vérifiée, et prend la place de ce fichier. <a href=\"{page}\">Nouveautés</a>",
+    update_install: "Mettre à jour et redémarrer",
+    update_failed: "La mise à jour a échoué, rien n'a été modifié : {error}",
 };
 
 /// Strings for the current Windows display language (English fallback).

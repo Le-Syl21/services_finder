@@ -104,6 +104,56 @@ jobs:
           Shot 'user-protected'
           taskkill /F /IM services_finder.exe 2>&1 | Out-Null; exit 0
 
+      # A debug build takes itself for version 0.1.0 and really updates itself to the
+      # latest release, through its own buttons.
+      - name: Update
+        run: |
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+          cargo build
+          New-Item -ItemType Directory C:\sfu | Out-Null
+          Copy-Item target\debug\services_finder.exe C:\sfu\
+          function Shot($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("C:\sf\$name.png")
+          }
+          function Press($like) {
+            $root = [System.Windows.Automation.AutomationElement]::RootElement
+            $isButton = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+            foreach ($i in 1..20) {
+              foreach ($w in $root.FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition)) {
+                if ($w.Current.Name -ne 'Services Finder') { continue }
+                foreach ($e in $w.FindAll('Descendants', $isButton)) {
+                  if ($e.Current.Name -like $like) {
+                    # Invoke waits for the dialog the button opens: from another process.
+                    $e.SetFocus(); Start-Sleep -Milliseconds 300
+                    [System.Windows.Forms.SendKeys]::SendWait(' ')
+                    return
+                  }
+                }
+              }
+              Start-Sleep 1
+            }
+            throw "no button like $like"
+          }
+          $env:SF_UPDATE_AS = '0.1.0'
+          $before = (Get-FileHash C:\sfu\services_finder.exe).Hash
+          $p = Start-Process C:\sfu\services_finder.exe -PassThru
+          Start-Sleep 6
+          Shot 'update-offered'
+          Press 'Version*'; Start-Sleep 2
+          Shot 'update-dialog'
+          Press 'Update*'; Start-Sleep 12
+          Shot 'update-done'
+          Get-ChildItem C:\sfu | ForEach-Object { "$($_.Name) $($_.Length)" }
+          Get-AuthenticodeSignature C:\sfu\services_finder.exe | Format-List Status, SignerCertificate
+          if (-not $p.HasExited) { throw 'the old version still runs' }
+          if ((Get-FileHash C:\sfu\services_finder.exe).Hash -eq $before) { throw 'not replaced' }
+          if (-not (Get-Process services_finder -ErrorAction SilentlyContinue)) { throw 'the new version does not run' }
+          taskkill /F /IM services_finder.exe 2>&1 | Out-Null; exit 0
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
