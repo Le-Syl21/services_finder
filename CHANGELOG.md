@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-25)
 
 - **Offers the newer version.** When a release is out, a button says so at the top of the
   window. It downloads the program from GitHub, checks it against the SHA-256 GitHub gives,

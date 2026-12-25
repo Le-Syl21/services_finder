@@ -7,7 +7,7 @@ startup type, account, description and executable path.
 
 Project page with screenshots: https://le-syl21.github.io/services_finder/
 
-- **One file, about 245 KB.** Native Windows controls, no runtime to install, nothing
+- **One file, about 280 KB.** Native Windows controls, no runtime to install, nothing
   written to the registry.
 - **See what needs elevation.** A shield marks the services your account cannot start
   or stop without administrator rights; a padlock marks protected services that Windows
@@ -63,7 +63,7 @@ chemin). Un bouclier signale les services qu'on ne peut pas démarrer ou arrête
 droits administrateur, un cadenas ceux que Windows protège. Clic droit pour démarrer,
 arrêter, redémarrer, changer le type de démarrage ou ouvrir l'emplacement du fichier :
 l'UAC n'est demandé que pour l'action qui en a besoin. Un seul exe signé d'environ
-245 Ko, sans installation. Quand une version plus récente sort, un bouton la propose : un
+280 Ko, sans installation. Quand une version plus récente sort, un bouton la propose : un
 clic la télécharge depuis GitHub, la vérifie et redémarre.
 
 Page du projet avec captures : https://le-syl21.github.io/services_finder/?lang=fr
